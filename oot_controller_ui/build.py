@@ -71,15 +71,11 @@ STYLES = {
     "ps5": dict(label="PS5", bumpers=("L1", "R1"), font_note="Cross/Circle/Triangle/Square, L1/R1, L2/R2, Options, Create"),
     "steam": dict(label="Steam Deck", bumpers=("L1", "R1"), font_note="X/Y swapped, L1/R1, L2/R2, Menu, View"),
 }
-# Switch button -> PlayStation symbol (buttons matched by position: Cross = Switch A, etc.)
-PS_SYMBOL = {"A": "cross", "B": "circle", "X": "triangle", "Y": "square"}
-
-
 STEPS = ["Reading your game files", "Writing the button font", "Painting the textures",
-         "Moving the action ring", "Saving"]
+         "Preparing the action ring", "Saving"]
 
 
-def build(source, font_set, style="xbox", log=print, progress=lambda i, label: None):
+def build(source, font_set, style="xbox", log=print, progress=lambda i, label: None, *, keep_positions=False):
     """progress(i, label) is called as each of STEPS[0..3] starts (the caller does step 4)."""
     if style not in STYLES:
         raise SystemExit("unknown style %r (choose: %s)" % (style, ", ".join(STYLES)))
@@ -94,9 +90,12 @@ def build(source, font_set, style="xbox", log=print, progress=lambda i, label: N
     # 1. button-glyph font
     progress(1, STEPS[1])
     font_orig = unzs(files[known.FONT + ".zs"], dicts)
-    font_new = bfttf_encode(glyphs.build(bfttf_decode(font_orig), font_set["bold"], style))
+    font_new = bfttf_encode(glyphs.build(bfttf_decode(font_orig), font_set["bold"], style,
+                                         keep_positions=keep_positions))
     out[known.FONT + ".zs"] = zs(font_new)
     log("font: " + st["font_note"])
+    if keep_positions:
+        log("mapping: Switch A on the right, Switch B on the bottom")
 
     # 2. UI texture bank
     progress(2, STEPS[2])
@@ -104,8 +103,11 @@ def build(source, font_set, style="xbox", log=print, progress=lambda i, label: N
     if style in ("xbox", "steam"):
         for x, y in TEXTURE_SWAPS:
             bntx.swap(b, x, y)
+        if keep_positions:
+            bntx.swap(b, "KeyTexFontA_00", "KeyTexFontB_00")
+            bntx.swap(b, "OcarinaButtonA_00", "OcarinaButtonB_00")
     else:
-        for btn, kind in PS_SYMBOL.items():
+        for btn, kind in zip("ABXY", glyphs.ps_face_symbols(keep_positions)):
             bntx.encode_into(b, "KeyTexFont%s_00" % btn, paint.keytex(kind))
             bntx.encode_into(b, "OcarinaButton%s_00" % btn, paint.ocarina_face(kind))
     for name in ("Controller_Pro1", "Controller_Pro"):
@@ -119,8 +121,13 @@ def build(source, font_set, style="xbox", log=print, progress=lambda i, label: N
 
     # 3. action-ring layout
     progress(3, STEPS[3])
-    out[known.BLARC + ".zs"] = zs(ring.patch(unzs(files[known.BLARC + ".zs"], dicts)))
-    log("layout: action ring rearranged (bottom = Switch A, right = Switch B)")
+    layout = known.BLARC + ".zs"
+    if keep_positions:
+        # Replace any previously generated layout when rebuilding into the same mod folder.
+        out[layout] = files[layout]
+    else:
+        out[layout] = zs(ring.patch(unzs(files[layout], dicts)))
+        log("layout: action ring rearranged (bottom = Switch A, right = Switch B)")
 
     # 4. resource size table: keep the original headroom over the (bigger) font
     rstb = bytearray(unzs(files[known.RSTB + ".zs"], dicts))

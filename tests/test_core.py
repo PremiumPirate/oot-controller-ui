@@ -1,15 +1,18 @@
 """Self-contained tests (no game files needed):  python -m pytest tests   or   python tests/test_core.py"""
 import hashlib
+import io
 import os
 import struct
 import sys
 import tempfile
+from contextlib import redirect_stdout
+from unittest.mock import patch
 
 import numpy as np
 from PIL import Image
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
-from oot_controller_ui import bntx, formats, nup  # noqa: E402
+from oot_controller_ui import bntx, build, cli, formats, glyphs, nup  # noqa: E402
 
 
 def make_nup(path, files):
@@ -98,6 +101,28 @@ def test_ps_symbols_draw():
         assert k.max() > 200 and (k > 128).mean() > 0.03, kind      # visible white strokes
         o = np.asarray(paint.ocarina_face(kind))
         assert o[46, 8, 3] < 10 and o[46, 46, 3] > 245, kind       # outside transparent, disc opaque
+
+
+def test_ps_symbols_follow_mapping():
+    assert glyphs.ps_face_symbols(False) == ("cross", "circle", "triangle", "square")
+    assert glyphs.ps_face_symbols(True) == ("circle", "cross", "triangle", "square")
+
+
+def test_cli_passes_mapping_to_builder():
+    for style in build.STYLES:
+        for keep_positions in (False, True):
+            args = ["build", "--romfs", "romfs", "--out", "mod", "--style", style]
+            if keep_positions:
+                args.append("--keep-nintendo-positions")
+            with (
+                patch.object(cli, "_source"),
+                patch.object(build, "build") as generate,
+                patch.object(build, "write_mod"),
+                redirect_stdout(io.StringIO()),
+            ):
+                cli.main(args)
+                assert generate.call_args.args[2] == style
+                assert generate.call_args.kwargs["keep_positions"] is keep_positions
 
 
 if __name__ == "__main__":

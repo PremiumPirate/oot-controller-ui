@@ -12,7 +12,7 @@ import traceback
 import tkinter as tk
 from tkinter import filedialog
 
-from PIL import ImageTk
+from PIL import ImageDraw, ImageTk
 
 from . import __version__, build, detect, known, nup, theme
 from .fonts import font_set
@@ -75,6 +75,7 @@ class App:
         # state
         self.games, self.game, self.game_status, self.patched, self.supported = None, None, "", False, False
         self.style = "xbox"
+        self.keep_positions = False
         self.title_screen()
 
     # ------------------------------------------------------------ plumbing
@@ -263,14 +264,32 @@ class App:
         for key, (title, shoulders, sub) in STYLE_INFO.items():
             self._style_card(key, title, shoulders, sub, x, 150)
             x += 290
-        self.img(theme.paragraph(
-            "Tip: set the emulator so the bottom face button is Switch A. In Lichii, swap A and B "
-            "in the controller settings (Emulation > Configure > Controls).", 780, "light", 16, theme.INK_SOFT),
-            W // 2, 440, "n")
+        self.position_checkbox = self.add(Widget(self, 54, 433, self._render_positions,
+                                                 self._toggle_positions, selected=self.keep_positions))
         self.nav(back=self.game_screen, next_label="Next", next_action=self.location_screen)
         for w in self.widgets:
-            if w.selected:
+            if getattr(w, "style_key", None) == self.style:
                 self.set_focus(w)
+
+    def _render_positions(self, hot, selected, enabled):
+        panel = theme.panel(850, 78, hover=hot)
+        draw = ImageDraw.Draw(panel)
+        draw.rounded_rectangle((18, 13, 37, 32), radius=3, outline=theme.INK, width=2)
+        if selected:
+            draw.line([(22, 22), (26, 27), (33, 17)], fill=theme.INK, width=2)
+        panel.alpha_composite(theme.text("Keep Nintendo button positions", "body", 17, theme.INK), (48, 11))
+        if selected:
+            talk = "○ (Circle)" if self.style == "ps5" else "B"
+            hint = f"Use Switch A on the right and B on the bottom in the emulator. Talk: {talk}."
+        else:
+            hint = "In the emulator's controller settings, set Switch A to the bottom and Switch B to the right."
+        panel.alpha_composite(theme.text(hint, "light", 15, theme.INK_SOFT), (48, 42))
+        return panel
+
+    def _toggle_positions(self):
+        self.keep_positions = not self.keep_positions
+        self.position_checkbox.selected = self.keep_positions
+        self.position_checkbox.draw()
 
     def _style_card(self, key, title, shoulders, sub, x, y):
         def render(hot, sel, en):
@@ -291,6 +310,7 @@ class App:
                 if getattr(w, "style_key", None):
                     w.selected = w.style_key == key
                     w.draw()
+            self.position_checkbox.draw()
         w = self.add(Widget(self, x, y, render, pick, selected=(key == self.style)))
         w.style_key = key
 
@@ -342,7 +362,7 @@ class App:
         self.img(theme.text("This takes about a minute. Please keep Lichii closed.", "light", 15, theme.INK_SOFT),
                  W // 2, 392, "n")
         self._animate()
-        game, style = self.game, self.style
+        game, style, keep_positions = self.game, self.style, self.keep_positions
 
         def progress(i, label):
             self.q.put((self._set_step, (i, label)))
@@ -352,7 +372,8 @@ class App:
                 nup.undo(game)          # a patch from installer v1.3.0: back to stock first
             src = build.open_source(game)
             try:
-                out = build.build(src, font_set("selawik"), style, log=lambda *_: None, progress=progress)
+                out = build.build(src, font_set("selawik"), style, log=lambda *_: None, progress=progress,
+                                  keep_positions=keep_positions)
             finally:
                 src.close()
             progress(4, build.STEPS[4])
