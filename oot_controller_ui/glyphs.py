@@ -3,8 +3,9 @@
 The font is OpenType/CFF, 1000 units per em. Private-use glyphs:
   E040 A  E041 B  E042 X  E043 Y  E044 L  E045 R  E046 ZL  E047 ZR
   E048 power  E049 d-pad  E04A home  E04B +  E04C -   E05E/E05F sticks
-Mapping (emulator with A/B swapped, i.e. buttons matched by label):
+Default Xbox mapping (Switch A on the bottom):
   X<->Y swapped, L/R -> LB/RB, ZL/ZR -> LT/RT, + -> Menu, - -> View.
+Keeping Nintendo positions also swaps A and B.
 """
 import io
 
@@ -178,7 +179,14 @@ def _set_glyph(font, gname, path, advance):
     font["hmtx"][gname] = (advance, int(round(bp.bounds[0])))
 
 
-def build(otf_bytes, bold_font_path, style="xbox"):
+def ps_face_symbols(keep_positions):
+    """PlayStation symbols in Switch A, B, X, Y order."""
+    if keep_positions:
+        return ("circle", "cross", "triangle", "square")
+    return ("cross", "circle", "triangle", "square")
+
+
+def build(otf_bytes, bold_font_path, style="xbox", *, keep_positions=False):
     """Original External OTF bytes -> restyled OTF bytes ('xbox', 'ps5' or 'steam')."""
     font = TTFont(io.BytesIO(otf_bytes), recalcTimestamp=False)   # reproducible output
     L = Letters(bold_font_path)
@@ -190,6 +198,9 @@ def build(otf_bytes, bold_font_path, style="xbox"):
         # Xbox-layout letters: the X and Y glyphs trade places
         cs[g[0xE042]], cs[g[0xE043]] = cs[g[0xE043]], cs[g[0xE042]]
         hmtx[g[0xE042]], hmtx[g[0xE043]] = hmtx[g[0xE043]], hmtx[g[0xE042]]
+        if keep_positions:
+            cs[g[0xE040]], cs[g[0xE041]] = cs[g[0xE041]], cs[g[0xE040]]
+            hmtx[g[0xE040]], hmtx[g[0xE041]] = hmtx[g[0xE041]], hmtx[g[0xE040]]
         if style == "xbox":
             _set_glyph(font, g[0xE044], bumper(L, True), 720)
             _set_glyph(font, g[0xE045], bumper(L, False), 720)
@@ -203,7 +214,7 @@ def build(otf_bytes, bold_font_path, style="xbox"):
         _set_glyph(font, g[0xE04B], menu_button(), 600)
         _set_glyph(font, g[0xE04C], view_button(), 600)
     elif style == "ps5":
-        for cp, kind in ((0xE040, "cross"), (0xE041, "circle"), (0xE042, "triangle"), (0xE043, "square")):
+        for cp, kind in enumerate(ps_face_symbols(keep_positions), 0xE040):
             _set_glyph(font, g[cp], ps_face(kind), 640)
         _set_glyph(font, g[0xE044], ps_bumper(L, True), 720)
         _set_glyph(font, g[0xE045], ps_bumper(L, False), 720)

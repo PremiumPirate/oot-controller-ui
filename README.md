@@ -3,7 +3,7 @@
 **Xbox**, **PS5** or **Steam Deck** button prompts for **The Legend of Zelda: Ocarina of Time (Switch 2)**, built on your PC from **your own game files**. This repository contains only code. It ships no game assets.
 
 > [!IMPORTANT]
-> **One required setup step: swap A and B in Lichii.** The new icons match your controller only if your **bottom face button presses Switch A** and your **right face button presses Switch B**. Lichii's default does the opposite, so open **Emulation → Configure → Controls** and set **A** to your bottom button (Xbox A / PS ✕ / Steam Deck A) and **B** to your right button (Xbox B / PS ○ / Steam Deck B). X and Y stay as they are. Skip this and the prompts will show the wrong buttons.
+> Match the mod to your emulator's controller settings. The default mod layout expects **Switch A on the bottom** and **Switch B on the right**. If you use **Switch A on the right** and **Switch B on the bottom**, as in Lichii's default mapping, select **Keep Nintendo button positions** in the installer.
 
 ## Why a builder instead of edited game files?
 
@@ -29,9 +29,11 @@ The button icons change everywhere they appear: prompts, menus and the ocarina b
 
 The Steam Deck style follows the Deck's own button labels. It also suits other Xbox-layout pads that label their shoulders L1/R1.
 
+With **Keep Nintendo button positions**, the action ring stays in its original arrangement. Switch A displays as **B** on Xbox and Steam Deck or **○** on PlayStation. Switch B displays as **A** or **✕**. Other button labels stay the same.
+
 ## Requirements
 
-- **Your controller mapping.** Every style assumes the bottom face button is Switch A and the right one is Switch B:
+- **Your controller mapping.** The default layout for every style uses these bindings:
 
   | Switch | Xbox / Steam Deck | PS5 |
   |---|---|---|
@@ -40,7 +42,7 @@ The Steam Deck style follows the Deck's own button labels. It also suits other X
   | X | Y (top) | △ (top) |
   | Y | X (left) | □ (left) |
 
-  In yuzu-family emulators (Lichii, Eden…) that usually means **swapping A and B** in the controller settings, because their default maps Switch A to the right-hand button. On a Steam Deck, leave Steam Input on the default gamepad layout and make the same swap in the emulator.
+  For that layout, open **Emulation → Configure → Controls** and set Switch A to the bottom and Switch B to the right. If your emulator already uses Switch A on the right and Switch B on the bottom, choose **Keep Nintendo button positions** to match those bindings. The installer changes the prompts and layout files only. On Steam Deck, leave Steam Input on the default gamepad layout.
 - **Your game, in one of two forms:**
   - **A Lichii `.nup` file.** These need **Lichii build 95 or newer**, the first build that loads mods for `.nup` games ("LayeredFS mods now apply to NUP titles"). On build 93 or older, update Lichii, or use the legacy [v1.3.0 installer](https://github.com/PremiumPirate/oot-controller-ui/releases/tag/v1.3.0), which can patch the `.nup` instead.
   - **An NSP, XCI or installed copy.** First make an extracted copy for the tool to read: right-click the game in Lichii (or Eden), choose **Dump RomFS**, then pick **Full**, not Skeleton. That writes `<user folder>/dump/0400486024DEC000/romfs`, which the installer finds automatically. Mods load for these copies on any Lichii build.
@@ -63,7 +65,7 @@ Download the installer for your platform from the **[Releases](https://github.co
 The installer walks you through four steps:
 
 1. **Find your game.** It looks for your `.nup` using Lichii's own settings, and for RomFS dumps in Lichii's `dump` folder. You can also choose either yourself. Then it checks the game version.
-2. **Choose a style:** Xbox, PlayStation 5 or Steam Deck.
+2. **Choose a style:** Xbox, PlayStation 5 or Steam Deck. Select **Keep Nintendo button positions** if your emulator maps Switch A to the right and Switch B to the bottom.
 3. **Check where it goes.** It installs as a mod in Lichii's mod folder, which it finds automatically. If it can't find it (for example, a portable Lichii), use **Choose folder…**. It also reads Lichii's log and warns you if your build is too old to load mods for `.nup` games.
 4. **Install.** Takes about a minute. Your game file isn't changed.
 
@@ -92,13 +94,16 @@ python -m oot_controller_ui check --nup "path/to/Ocarina of Time.nup"
 python -m oot_controller_ui build --nup "path/to/Ocarina of Time.nup" --out "Xbox UI"
 python -m oot_controller_ui build --nup "path/to/Ocarina of Time.nup" --out "PS5 UI" --style ps5
 python -m oot_controller_ui build --nup "path/to/Ocarina of Time.nup" --out "Steam Deck UI" --style steam
+python -m oot_controller_ui build --nup "path/to/Ocarina of Time.nup" --out "Xbox UI" --keep-nintendo-positions
 
 # legacy: patch the .nup directly, for Lichii build 93 and older (which don't apply mods to .nup games)
 python -m oot_controller_ui patch-nup --nup "path/to/Ocarina of Time.nup"        # add --style ps5 or --style steam
 python -m oot_controller_ui undo      --nup "path/to/Ocarina of Time.nup"
 ```
 
-Each command takes either a `.nup` file (`--nup`) or an extracted game folder (`--romfs`), such as Lichii's **Dump RomFS** output for NSP/XCI copies (`…/dump/0400486024DEC000/romfs`) or **Extract NUP**.
+`--keep-nintendo-positions` works with all three styles in both `build` and `patch-nup`.
+
+`check` and `build` take either a `.nup` file (`--nup`) or an extracted game folder (`--romfs`), such as Lichii's **Dump RomFS** output for NSP/XCI copies (`…/dump/0400486024DEC000/romfs`) or **Extract NUP**.
 
 **Installing the mod folder.** Copy the `Xbox UI`, `PS5 UI` or `Steam Deck UI` folder (the one that contains `romfs/`) into the emulator's mod folder for title `0400486024DEC000`. For Lichii and Eden that's `<user dir>/load/0400486024DEC000/<folder>/`. Then switch it on or off under the game's **Properties → Add-Ons**. Enable only one UI style at a time, because they replace the same files.
 
@@ -116,7 +121,7 @@ The files this tool writes are Nintendo's game files with edits, so don't upload
 ## How it works
 
 - **Button font.** `Font2/Scalable/External` is a Switch 2 BFTTF font (an XOR-wrapped OpenType file). The private-use glyphs E040–E04C are swapped or redrawn.
-- **Texture bank.** `UI/Layout2Archive/Common…bntx` holds the textures. They use Switch 2 block-linear tiling (Tegra GOBs with address bits 5 and 6 swapped), stored as BC4 or ASTC 4×4. The tool repaints the ring letters, the controller picture and the ocarina icons. For Xbox, the X/Y letters are simply swapped.
+- **Texture bank.** `UI/Layout2Archive/Common…bntx` holds the textures. They use Switch 2 block-linear tiling (Tegra GOBs with address bits 5 and 6 swapped), stored as BC4 or ASTC 4×4. The tool repaints the ring letters, the controller picture and the ocarina icons. For Xbox and Steam Deck it swaps the X/Y textures, plus A/B when keeping Nintendo positions.
 - **Action ring.** The `DoCommand_00` layout in `Common…blarc` is moved into the bottom/right diamond. The archive stores 4 copies of it, and all four are patched.
 - **Size table.** The game's resource size table gets a larger entry for the font.
 - **`.nup` format.** It's read using the format described in Lichii's `nup_container.cpp`.

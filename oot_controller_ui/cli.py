@@ -37,6 +37,8 @@ def main(argv=None):
         if name in ("build", "patch-nup"):
             p.add_argument("--style", choices=["xbox", "ps5", "steam"], default="xbox",
                            help="button style: xbox (default), ps5 or steam (Steam Deck)")
+            p.add_argument("--keep-nintendo-positions", action="store_true",
+                           help="keep Switch A on the right and Switch B on the bottom")
             p.add_argument("--fonts", choices=sorted(FONT_SETS), default="selawik",
                            help="letter fonts: bundled Selawik (default) or Windows Segoe UI")
         if name == "patch-nup":
@@ -76,7 +78,7 @@ def main(argv=None):
         print("supported: " + build.identify(files))
         return
 
-    out = build.build(src, font_set(a.fonts), a.style)
+    out = build.build(src, font_set(a.fonts), a.style, keep_positions=a.keep_nintendo_positions)
     if isinstance(src, build.NupSource):
         src.nup.close()
 
